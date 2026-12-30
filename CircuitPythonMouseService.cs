@@ -8,7 +8,7 @@ namespace WindowsMacroManager;
 internal sealed class CircuitPythonMouseService : IDisposable
 {
     internal enum Button { Left, Right }
-    private const string Version = "PICO-MACROS-3";
+    private const string Version = "PICO-MOUSE-1";
     private readonly object sync = new();
     private readonly StringBuilder received = new();
     private SerialPort? port;
@@ -71,7 +71,7 @@ internal sealed class CircuitPythonMouseService : IDisposable
         port.Open();
         received.Clear();
         port.DiscardInBuffer();
-        port.WriteLine("VERSION");
+        port.WriteLine("MOUSE_VERSION");
         var response = ReadResponse(1000, CancellationToken.None);
         if (response != Version)
             throw new InvalidOperationException($"CIRCUITPY returned '{response}'. Install the supplied code.py (expected {Version}).");

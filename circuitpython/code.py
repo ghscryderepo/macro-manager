@@ -1,7 +1,8 @@
 """Existing keyboard macros plus serial-controlled USB HID mouse clicks.
 
 Host protocol:
-  VERSION           -> PICO-MACROS-3
+  VERSION           -> PICO-MACROS-2 (unchanged keyboard protocol)
+  MOUSE_VERSION     -> PICO-MOUSE-1
   CLICK LEFT 1      -> OK after release
   CLICK RIGHT 1     -> OK after release
   RELEASE           -> RELEASED
@@ -47,7 +48,11 @@ while True:
             try:
                 command = line.decode("ascii").strip()
                 if command == "VERSION":
-                    port.write(b"PICO-MACROS-3\n")
+                    port.write(b"PICO-MACROS-2\n")
+                    last_command = now
+                    continue
+                if command == "MOUSE_VERSION":
+                    port.write(b"PICO-MOUSE-1\n")
                     last_command = now
                     continue
                 if command == "RELEASE":

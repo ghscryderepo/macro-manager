@@ -30,7 +30,7 @@ Configuration is stored in `%LOCALAPPDATA%\WindowsMacroManager\settings.json`. M
 
 The supplied [code.py](circuitpython/code.py) is based on the user's existing keyboard macro firmware. It preserves `VERSION`, `PULSE`, `SEARCH`, `HOLD`, and `IDLE` and adds mouse commands. Back up the current `CIRCUITPY/code.py`, then copy the supplied file to the board. The board needs the `adafruit_hid` library and both USB HID keyboard and mouse enabled.
 
-The app uses CircuitPython's separate `usb_cdc.data` serial device. If the board does not already expose a second COM port, merge the supplied [boot.py](circuitpython/boot.py) line into the board's existing `boot.py` and restart the board. Select the **data** COM port in the app. The app sends `VERSION` and requires `PICO-MACROS-3` before any click; older board code is rejected with a visible error.
+The app uses CircuitPython's separate `usb_cdc.data` serial device. If the board does not already expose a second COM port, merge the supplied [boot.py](circuitpython/boot.py) line into the board's existing `boot.py` and restart the board. Select the **data** COM port in the app. The app sends `MOUSE_VERSION` and requires `PICO-MOUSE-1` before any click; older board code is rejected with a visible error. The existing keyboard `VERSION` response remains `PICO-MACROS-2`.
 
 Mouse protocol: `CLICK LEFT <hold-ms>` or `CLICK RIGHT <hold-ms>` followed by a newline. The board replies `OK` after releasing the button. On cancellation the app sends `RELEASE`, and the board replies `RELEASED`. Acknowledgements keep clicks in order and avoid a large serial backlog during repeat macros. The board may take longer than the configured millisecond delay to process a click.
 
