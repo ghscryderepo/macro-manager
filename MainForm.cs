@@ -7,8 +7,8 @@ namespace WindowsMacroManager;
 internal sealed class MainForm : Form
 {
     private const int HotkeyCapture=1, HotkeyPanic=2, WmHotkey=0x0312;
-    private readonly ComboBox mouse4=new(), mouse5=new();
-    private readonly NumericUpDown x=new(), y=new(), downUp=new(), between=new(), clicks=new();
+    private readonly ComboBox mouse4=new(), mouse5=new(), comPort=new();
+    private readonly NumericUpDown x=new(), y=new(), downUp=new(), between=new(), clicks=new(), rightInterval=new();
     private readonly CheckBox enabled=new(), suppress=new();
     private readonly Label status=new(), targetHint=new(), lastButton=new();
     private readonly Button capture=new();
@@ -20,7 +20,7 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text="Windows Macro Manager"; Width=480; Height=480; MinimumSize=new Size(460, 440);
+        Text="Windows Macro Manager"; Width=500; Height=540; MinimumSize=new Size(460, 440);
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         StartPosition=FormStartPosition.CenterScreen; KeyPreview=true;
         settings=SettingsStore.Load(out var warning);
@@ -44,6 +44,17 @@ internal sealed class MainForm : Form
         Add(panel, 7, "Down → up (ms)", downUp); Add(panel, 8, "Between clicks (ms)", between);
         Add(panel, 9, "Clicks per Alt cycle", clicks);
         Add(panel, 10, "Suppress Mouse 4/5", suppress); suppress.Checked=settings.SuppressButtons;
+        comPort.DropDownStyle=ComboBoxStyle.DropDown;
+        comPort.Text=settings.CircuitPythonPort ?? "";
+        var portRow=new Panel { Height=28 };
+        var refreshPorts=new Button { Text="Refresh", Dock=DockStyle.Right, Width=70 };
+        refreshPorts.Click+=(_, _) => RefreshPorts();
+        comPort.Dock=DockStyle.Fill;
+        portRow.Controls.Add(comPort); portRow.Controls.Add(refreshPorts);
+        Add(panel, 11, "CIRCUITPY data COM", portRow);
+        RefreshPorts();
+        rightInterval.Minimum=1; rightInterval.Maximum=10000; rightInterval.Value=settings.RightClickIntervalMs;
+        Add(panel, 12, "Right repeat (ms)", rightInterval);
         var buttons=new FlowLayoutPanel { AutoSize=true, Dock=DockStyle.Fill };
         var save=new Button { Text="Save / Apply", AutoSize=true }; save.Click+=(_, _) => Save();
         var prototype=new Button { Text="Use PowerShell setup", AutoSize=true };
@@ -60,12 +71,12 @@ internal sealed class MainForm : Form
         var panic=new Button { Text="Panic Disable", AutoSize=true }; panic.Click+=(_, _) => Panic();
         var about=new Button { Text="About", AutoSize=true }; about.Click+=(_, _) => ShowCredits();
         buttons.Controls.Add(save); buttons.Controls.Add(prototype); buttons.Controls.Add(panic); buttons.Controls.Add(about);
-        panel.Controls.Add(buttons, 0, 11); panel.SetColumnSpan(buttons, 2);
+        panel.Controls.Add(buttons, 0, 13); panel.SetColumnSpan(buttons, 2);
         status.AutoSize=true; status.Text=warning ?? (settings.Enabled ? "Enabled" : "Disabled");
-        panel.Controls.Add(status, 0, 12); panel.SetColumnSpan(status, 2);
+        panel.Controls.Add(status, 0, 14); panel.SetColumnSpan(status, 2);
         lastButton.AutoSize=true; lastButton.Text="Last side button: none";
-        panel.Controls.Add(lastButton, 0, 13); panel.SetColumnSpan(lastButton, 2);
-        panel.RowCount=14;
+        panel.Controls.Add(lastButton, 0, 15); panel.SetColumnSpan(lastButton, 2);
+        panel.RowCount=16;
         var menu=new ContextMenuStrip();
         menu.Items.Add("Open", null, (_, _) => { Show(); WindowState=FormWindowState.Normal; Activate(); });
         menu.Items.Add("Enable / Disable", null, (_, _) => { enabled.Checked=!settings.Enabled; Save(); });
@@ -101,13 +112,24 @@ internal sealed class MainForm : Form
     private static void ConfigureCombo(ComboBox combo, MacroKind value)
     {
         combo.DropDownStyle=ComboBoxStyle.DropDownList;
-        combo.Items.AddRange(["None", "Move + Click + Restore", "Alt + AutoClick"]);
+        combo.Items.AddRange(["None", "Move + Click + Restore", "Alt + AutoClick", "Right AutoRepeat (CIRCUITPY)"]);
         combo.SelectedIndex=(int)value;
     }
     private static void ConfigureCoordinate(NumericUpDown box, int value)
     { box.Minimum=int.MinValue; box.Maximum=int.MaxValue; box.Value=value; }
     private static void ConfigureDelay(NumericUpDown box, int value)
     { box.Minimum=1; box.Maximum=10000; box.Value=value; }
+    private void RefreshPorts()
+    {
+        var selected=comPort.Text;
+        try
+        {
+            comPort.Items.Clear();
+            comPort.Items.AddRange(CircuitPythonMouseService.AvailablePorts());
+            comPort.Text=selected;
+        }
+        catch (Exception ex) { status.Text=$"COM port scan failed: {ex.Message}"; }
+    }
 
     private void Save()
     {
@@ -115,7 +137,9 @@ internal sealed class MainForm : Form
         {
             var next=new Settings { Enabled=enabled.Checked, Mouse4=(MacroKind)mouse4.SelectedIndex, Mouse5=(MacroKind)mouse5.SelectedIndex,
                 TargetX=(int)x.Value, TargetY=(int)y.Value, DownUpMs=(int)downUp.Value, BetweenClicksMs=(int)between.Value,
-                ClicksPerCycle=(int)clicks.Value, SuppressButtons=suppress.Checked };
+                ClicksPerCycle=(int)clicks.Value, SuppressButtons=suppress.Checked,
+                CircuitPythonPort=string.IsNullOrWhiteSpace(comPort.Text) ? null : comPort.Text.Trim(),
+                RightClickIntervalMs=(int)rightInterval.Value };
             next.Validate(); SettingsStore.Save(next); settings=next; engine.Apply(next);
             status.Text="Settings saved. " + (next.Enabled ? "Enabled" : "Disabled");
         }

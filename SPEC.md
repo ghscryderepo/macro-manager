@@ -77,6 +77,13 @@ A second G HUB macro shown in a screenshot is named `ALTCELKA`: it holds Alt whi
 - Kernel drivers or bypasses for game anti-cheat.
 - Automated background updates.
 
+## Post-MVP addition — CircuitPython click transport
+
+- Add an assignable `Right AutoRepeat` macro that clicks the right mouse button while its side button is held. The inter-click delay is configurable and defaults to 1 ms.
+- Route clicks from Move + Click + Restore, Alt + AutoClick, and Right AutoRepeat through a selected CircuitPython data COM port. Do not silently fall back to Windows click injection if the port or board is unavailable.
+- Preserve Windows cursor movement and Left Alt injection. Stop repeat macros on release, disable, configuration change, focus change, or exit.
+- Use a versioned, acknowledged serial protocol so an outdated board `code.py` is reported rather than treated as a successful click. Extend the supplied keyboard firmware without removing its existing commands.
+
 ## Acceptance criteria
 1. GUI lets the user assign either macro or None to Mouse 4/Mouse 5 without code changes.
 2. Move macro clicks once on press and restores saved cursor position on release.

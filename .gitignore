@@ -2,3 +2,4 @@ bin/
 obj/
 publish/
 .vs/
+__pycache__/

@@ -3,6 +3,7 @@ namespace WindowsMacroManager;
 internal sealed class MacroEngine : IDisposable
 {
     private readonly object sync=new();
+    private readonly CircuitPythonMouseService circuitPython=new();
     private Settings settings;
     private int activeButton;
     private CancellationTokenSource? cancellation;
@@ -35,8 +36,10 @@ internal sealed class MacroEngine : IDisposable
             {
                 try
                 {
+                    circuitPython.Configure(current.CircuitPythonPort);
                     if (kind==MacroKind.MoveClickRestore) await MoveClickRestore(current, point, foreground, token);
-                    else AutoClick(current, foreground, token);
+                    else if (kind==MacroKind.AltAutoClick) AutoClick(current, foreground, token);
+                    else RightAutoRepeat(current, foreground, token);
                 }
                 catch (OperationCanceledException) { }
                 catch (Exception ex) { Report($"Macro error: {ex.Message}"); }
@@ -58,7 +61,7 @@ internal sealed class MacroEngine : IDisposable
 
     private async Task MoveClickRestore(Settings config, Native.Point original, nint foreground, CancellationToken token)
     {
-        bool moved=false, leftDown=false;
+        bool moved=false;
         try
         {
             if (Native.GetForegroundWindow()!=foreground) return;
@@ -66,20 +69,19 @@ internal sealed class MacroEngine : IDisposable
             if (!Native.SetCursorPos(target.X, target.Y)) throw new InvalidOperationException("Could not move cursor.");
             moved=true;
             if (Native.GetForegroundWindow()!=foreground) return;
-            Native.SendMouse(Native.LeftDown); leftDown=true;
-            Native.SendMouse(Native.LeftUp); leftDown=false;
+            // A short press still performs its one click before restoring.
+            circuitPython.SendClick(CircuitPythonMouseService.Button.Left, 1, CancellationToken.None);
             await Task.Delay(Timeout.Infinite, token);
         }
         finally
         {
-            if (leftDown) try { Native.SendMouse(Native.LeftUp); } catch (Exception ex) { Report($"Left button release failed: {ex.Message}"); }
             if (moved && !Native.SetCursorPos(original.X, original.Y)) Report("Could not restore cursor position.");
         }
     }
 
     private void AutoClick(Settings config, nint foreground, CancellationToken token)
     {
-        bool syntheticAlt=false, leftDown=false;
+        bool syntheticAlt=false;
         bool timerRaised=Native.timeBeginPeriod(1)==0;
         int completedClicks=0;
         string stopReason="button released or macro disabled";
@@ -98,9 +100,7 @@ internal sealed class MacroEngine : IDisposable
                 {
                     token.ThrowIfCancellationRequested();
                     if (Native.GetForegroundWindow()!=foreground) { stopReason="focus changed"; return; }
-                    Native.SendMouse(Native.LeftDown); leftDown=true;
-                    Wait(config.DownUpMs, token);
-                    Native.SendMouse(Native.LeftUp); leftDown=false;
+                    circuitPython.SendClick(CircuitPythonMouseService.Button.Left, config.DownUpMs, token);
                     completedClicks++;
                     if (completedClicks==1) Report("Alt + AutoClick sent its first click.");
                     Wait(config.BetweenClicksMs, token);
@@ -111,10 +111,38 @@ internal sealed class MacroEngine : IDisposable
         }
         finally
         {
-            if (leftDown) try { Native.SendMouse(Native.LeftUp); } catch (Exception ex) { Report($"Left button release failed: {ex.Message}"); }
             if (syntheticAlt) try { Native.SendKey(Native.VkLAlt, true); } catch (Exception ex) { Report($"Alt release failed: {ex.Message}"); }
             if (timerRaised) Native.timeEndPeriod(1);
             Report($"Alt + AutoClick stopped ({stopReason}): {completedClicks} clicks sent.");
+        }
+    }
+
+    private void RightAutoRepeat(Settings config, nint foreground, CancellationToken token)
+    {
+        bool timerRaised=Native.timeBeginPeriod(1)==0;
+        long clicks=0, lastStatus=Environment.TickCount64;
+        string stopReason="button released or macro disabled";
+        try
+        {
+            Report("CIRCUITPY right repeat started.");
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                if (Native.GetForegroundWindow()!=foreground) { stopReason="focus changed"; return; }
+                circuitPython.SendClick(CircuitPythonMouseService.Button.Right, 1, token);
+                clicks++;
+                if (Environment.TickCount64-lastStatus>=1000)
+                {
+                    Report($"CIRCUITPY right repeat: {clicks} clicks.");
+                    lastStatus=Environment.TickCount64;
+                }
+                Wait(config.RightClickIntervalMs, token);
+            }
+        }
+        finally
+        {
+            if (timerRaised) Native.timeEndPeriod(1);
+            Report($"CIRCUITPY right repeat stopped ({stopReason}): {clicks} clicks.");
         }
     }
 
@@ -145,5 +173,6 @@ internal sealed class MacroEngine : IDisposable
         Task? task;
         lock(sync) { disposed=true; StopLocked(); task=running; }
         try { task?.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
+        circuitPython.Dispose();
     }
 }
