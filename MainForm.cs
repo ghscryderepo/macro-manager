@@ -72,7 +72,10 @@ internal sealed class MainForm : Form
         var about=new Button { Text="About", AutoSize=true }; about.Click+=(_, _) => ShowCredits();
         buttons.Controls.Add(save); buttons.Controls.Add(prototype); buttons.Controls.Add(panic); buttons.Controls.Add(about);
         panel.Controls.Add(buttons, 0, 13); panel.SetColumnSpan(buttons, 2);
-        status.AutoSize=true; status.Text=warning ?? (settings.Enabled ? "Enabled" : "Disabled");
+        status.AutoSize=true;
+        status.Text=warning ?? (settings.CircuitPythonPort is null
+            ? "Select the CIRCUITPY data COM port before using a macro."
+            : (settings.Enabled ? "Enabled" : "Disabled"));
         panel.Controls.Add(status, 0, 14); panel.SetColumnSpan(status, 2);
         lastButton.AutoSize=true; lastButton.Text="Last side button: none";
         panel.Controls.Add(lastButton, 0, 15); panel.SetColumnSpan(lastButton, 2);

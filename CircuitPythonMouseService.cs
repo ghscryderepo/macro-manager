@@ -32,7 +32,7 @@ internal sealed class CircuitPythonMouseService : IDisposable
         }
     }
 
-    internal void SendClick(Button button, int holdMilliseconds, CancellationToken token)
+    internal void SendClick(Button button, int holdMilliseconds, nint expectedForeground, CancellationToken token)
     {
         if (holdMilliseconds is < 1 or > 10000) throw new ArgumentOutOfRangeException(nameof(holdMilliseconds));
         lock (sync)
@@ -43,8 +43,10 @@ internal sealed class CircuitPythonMouseService : IDisposable
             try
             {
                 EnsureOpen();
+                if (Native.GetForegroundWindow()!=expectedForeground)
+                    throw new OperationCanceledException("Focus changed before the click.");
                 port!.WriteLine($"CLICK {button.ToString().ToUpperInvariant()} {holdMilliseconds}");
-                var response = ReadResponse(holdMilliseconds + 1000, token);
+                var response = ReadResponse(holdMilliseconds + 1000, token, expectedForeground);
                 if (response != "OK") throw new IOException($"CIRCUITPY rejected mouse click: {response}");
             }
             catch (OperationCanceledException) { ReleaseMouse(); ClosePort(); throw; }
@@ -74,15 +76,17 @@ internal sealed class CircuitPythonMouseService : IDisposable
         port.WriteLine("MOUSE_VERSION");
         var response = ReadResponse(1000, CancellationToken.None);
         if (response != Version)
-            throw new InvalidOperationException($"CIRCUITPY returned '{response}'. Install the supplied code.py (expected {Version}).");
+            throw new InvalidOperationException($"CIRCUITPY returned '{response}'. Select the data COM port and install the supplied code.py (expected {Version}).");
     }
 
-    private string ReadResponse(int timeoutMilliseconds, CancellationToken token)
+    private string ReadResponse(int timeoutMilliseconds, CancellationToken token, nint? expectedForeground = null)
     {
         long deadline = Environment.TickCount64 + timeoutMilliseconds;
         while (true)
         {
             token.ThrowIfCancellationRequested();
+            if (expectedForeground.HasValue && Native.GetForegroundWindow()!=expectedForeground.Value)
+                throw new OperationCanceledException("Focus changed during the click.");
             int newline = received.ToString().IndexOf('\n');
             if (newline >= 0)
             {

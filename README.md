@@ -34,6 +34,8 @@ The app uses CircuitPython's separate `usb_cdc.data` serial device. If the board
 
 Mouse protocol: `CLICK LEFT <hold-ms>` or `CLICK RIGHT <hold-ms>` followed by a newline. The board replies `OK` after releasing the button. On cancellation the app sends `RELEASE`, and the board replies `RELEASED`. Acknowledgements keep clicks in order and avoid a large serial backlog during repeat macros. The board may take longer than the configured millisecond delay to process a click.
 
+The COM port is opened exclusively. Close any other controller using the same data port before starting this app. The Windows side checks foreground focus while waiting for a click acknowledgement and sends `RELEASE` if focus changes.
+
 ## Build and publish
 
 GitHub Actions builds the Windows x64 executable on every push and pull request, and can also be started from the **Actions** tab with **Run workflow**. Tagged versions (`v*`) also publish `WindowsMacroManager.exe` to GitHub Releases for direct download. The repository must be pushed to GitHub for this workflow to run.

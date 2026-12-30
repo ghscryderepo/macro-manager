@@ -70,7 +70,7 @@ internal sealed class MacroEngine : IDisposable
             moved=true;
             if (Native.GetForegroundWindow()!=foreground) return;
             // A short press still performs its one click before restoring.
-            circuitPython.SendClick(CircuitPythonMouseService.Button.Left, 1, CancellationToken.None);
+            circuitPython.SendClick(CircuitPythonMouseService.Button.Left, 1, foreground, CancellationToken.None);
             await Task.Delay(Timeout.Infinite, token);
         }
         finally
@@ -100,7 +100,7 @@ internal sealed class MacroEngine : IDisposable
                 {
                     token.ThrowIfCancellationRequested();
                     if (Native.GetForegroundWindow()!=foreground) { stopReason="focus changed"; return; }
-                    circuitPython.SendClick(CircuitPythonMouseService.Button.Left, config.DownUpMs, token);
+                    circuitPython.SendClick(CircuitPythonMouseService.Button.Left, config.DownUpMs, foreground, token);
                     completedClicks++;
                     if (completedClicks==1) Report("Alt + AutoClick sent its first click.");
                     Wait(config.BetweenClicksMs, token);
@@ -108,6 +108,11 @@ internal sealed class MacroEngine : IDisposable
                 if (syntheticAlt) { Native.SendKey(Native.VkLAlt, true); syntheticAlt=false; }
                 Report($"Alt + AutoClick running: {completedClicks} clicks sent.");
             }
+        }
+        catch (OperationCanceledException ex) when (ex.Message.StartsWith("Focus changed", StringComparison.Ordinal))
+        {
+            stopReason="focus changed";
+            throw;
         }
         finally
         {
@@ -129,7 +134,7 @@ internal sealed class MacroEngine : IDisposable
             {
                 token.ThrowIfCancellationRequested();
                 if (Native.GetForegroundWindow()!=foreground) { stopReason="focus changed"; return; }
-                circuitPython.SendClick(CircuitPythonMouseService.Button.Right, 1, token);
+                circuitPython.SendClick(CircuitPythonMouseService.Button.Right, 1, foreground, token);
                 clicks++;
                 if (Environment.TickCount64-lastStatus>=1000)
                 {
@@ -138,6 +143,11 @@ internal sealed class MacroEngine : IDisposable
                 }
                 Wait(config.RightClickIntervalMs, token);
             }
+        }
+        catch (OperationCanceledException ex) when (ex.Message.StartsWith("Focus changed", StringComparison.Ordinal))
+        {
+            stopReason="focus changed";
+            throw;
         }
         finally
         {
