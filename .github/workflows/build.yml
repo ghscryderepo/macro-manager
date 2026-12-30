@@ -40,5 +40,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: publish/WindowsMacroManager.exe
+          files: |
+            publish/WindowsMacroManager.exe
+            circuitpython/boot.py
+            circuitpython/code.py
           fail_on_unmatched_files: true
